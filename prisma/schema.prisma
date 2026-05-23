@@ -1,0 +1,454 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  STAFF
+  AGENT
+  CUSTOMER
+}
+
+enum LoanType {
+  RENT
+  SCHOOL_FEES
+  SALARY_ADVANCE
+  PUBLIC_SECTOR
+  LONG_TERM
+}
+
+model User {
+  id              String            @id @default(uuid())
+  email           String            @unique
+  name            String?
+  supabaseId      String?           @unique
+  role            RoleName          @default(CUSTOMER)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  customers       Customer[]        @relation("UserCustomers")
+  auditLogs       AuditLog[]
+  activityLogs    ActivityLog[]
+  notifications   Notification[]
+  FinancialReport FinancialReport[]
+}
+
+model Customer {
+  id                 String              @id @default(uuid())
+  fullName           String
+  email              String              @unique
+  phone              String
+  branch             Branch?             @relation(fields: [branchId], references: [id])
+  branchId           String?
+  accountOfficer     User?               @relation("UserCustomers", fields: [accountOfficerId], references: [id])
+  accountOfficerId   String?
+  createdAt          DateTime            @default(now())
+  loans              Loan[]
+  savings            Saving[]
+  investments        Investment[]
+  documents          Document[]
+  kyc                KYCVerification?
+  savingsAccounts    SavingsAccount[]
+  investmentAccounts InvestmentAccount[]
+  fixedDeposits      FixedDeposit[]
+  transactions       Transaction[]
+  Wallet             Wallet[]
+}
+
+model Loan {
+  id                String              @id @default(uuid())
+  type              LoanType
+  principal         Int
+  outstanding       Int
+  termMonths        Int
+  interestRate      Float
+  disbursedAt       DateTime?
+  status            String              @default("pending")
+  customer          Customer            @relation(fields: [customerId], references: [id])
+  customerId        String
+  createdAt         DateTime            @default(now())
+  repayments        LoanRepayment[]
+  RepaymentSchedule RepaymentSchedule[]
+  PenaltyRecord     PenaltyRecord[]
+}
+
+model Saving {
+  id         String   @id @default(uuid())
+  name       String
+  balance    Int      @default(0)
+  accountNo  String   @unique
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+  createdAt  DateTime @default(now())
+}
+
+model Investment {
+  id           String   @id @default(uuid())
+  name         String
+  amount       Int
+  startDate    DateTime
+  maturityDate DateTime
+  expectedRoi  Float
+  customer     Customer @relation(fields: [customerId], references: [id])
+  customerId   String
+  createdAt    DateTime @default(now())
+}
+
+model Branch {
+  id        String     @id @default(uuid())
+  name      String
+  location  String
+  customers Customer[]
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  ip        String?
+  meta      Json?
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+  createdAt DateTime @default(now())
+}
+
+model Document {
+  id         String   @id @default(uuid())
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+  fileName   String
+  fileType   String
+  url        String
+  uploadedAt DateTime @default(now())
+}
+
+model LoanRepayment {
+  id        String   @id @default(uuid())
+  loan      Loan     @relation(fields: [loanId], references: [id])
+  loanId    String
+  amount    Int
+  paidAt    DateTime @default(now())
+  method    String
+  reference String   @unique
+  status    String   @default("completed")
+  createdAt DateTime @default(now())
+}
+
+model SavingsAccount {
+  id         String   @id @default(uuid())
+  name       String
+  balance    BigInt   @default(0)
+  accountNo  String   @unique
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId String
+  currency   String   @default("NGN")
+  createdAt  DateTime @default(now())
+}
+
+model InvestmentAccount {
+  id           String   @id @default(uuid())
+  name         String
+  amount       BigInt
+  currency     String   @default("NGN")
+  startDate    DateTime
+  maturityDate DateTime
+  expectedRoi  Float
+  customer     Customer @relation(fields: [customerId], references: [id])
+  customerId   String
+  createdAt    DateTime @default(now())
+}
+
+model FixedDeposit {
+  id           String   @id @default(uuid())
+  name         String
+  principal    BigInt
+  currency     String   @default("NGN")
+  startDate    DateTime
+  maturityDate DateTime
+  interestRate Float
+  customer     Customer @relation(fields: [customerId], references: [id])
+  customerId   String
+  createdAt    DateTime @default(now())
+}
+
+model Transaction {
+  id                     String                   @id @default(uuid())
+  reference              String                   @unique
+  type                   String
+  amount                 BigInt
+  currency               String                   @default("NGN")
+  sourceAccount          String?
+  destinationAccount     String?
+  status                 String                   @default("pending")
+  metadata               Json?
+  customer               Customer?                @relation(fields: [customerId], references: [id])
+  customerId             String?
+  createdAt              DateTime                 @default(now())
+  payments               Payment[]
+  ledgers                FinancialLedger[]
+  Wallet                 Wallet?                  @relation(fields: [walletId], references: [id])
+  walletId               String?
+  LedgerEntry            LedgerEntry[]
+  Receipt                Receipt[]
+  TransactionCategoryMap TransactionCategoryMap[]
+}
+
+model Payment {
+  id                String           @id @default(uuid())
+  transaction       Transaction      @relation(fields: [transactionId], references: [id])
+  transactionId     String
+  provider          String
+  providerRef       String?
+  status            String           @default("initiated")
+  createdAt         DateTime         @default(now())
+  PaymentProvider   PaymentProvider? @relation(fields: [paymentProviderId], references: [id])
+  paymentProviderId String?
+  Receipt           Receipt[]
+}
+
+model FinancialLedger {
+  id            String      @id @default(uuid())
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  transactionId String
+  debitAccount  String
+  creditAccount String
+  amount        BigInt
+  currency      String      @default("NGN")
+  createdAt     DateTime    @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+  channel   String
+  message   String
+  read      Boolean  @default(false)
+  meta      Json?
+  createdAt DateTime @default(now())
+}
+
+model KYCVerification {
+  id         String    @id @default(uuid())
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  customerId String    @unique
+  status     String    @default("pending")
+  bvn        String?   @unique
+  nin        String?   @unique
+  reviewedAt DateTime?
+  reviewedBy String?
+  createdAt  DateTime  @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+  action    String
+  meta      Json?
+  createdAt DateTime @default(now())
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  name            RoleName         @unique
+  description     String?
+  rolePermissions RolePermission[]
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  name            String           @unique
+  description     String?
+  rolePermissions RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+}
+
+model SystemSettings {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Stage 3: Financial engine models
+
+enum TransactionCategory {
+  LOAN_REPAYMENT
+  SAVINGS_DEPOSIT
+  INVESTMENT_FUNDING
+  FIXED_DEPOSIT
+  WALLET_FUNDING
+  INTERNAL_TRANSFER
+  ADMIN_ADJUSTMENT
+  PENALTY_CHARGE
+  REFUND
+  DISBURSEMENT
+}
+
+enum LedgerEntryType {
+  DEBIT
+  CREDIT
+  REVERSAL
+}
+
+enum ProviderName {
+  PAYSTACK
+  FLUTTERWAVE
+}
+
+model Wallet {
+  id               String        @id @default(uuid())
+  customer         Customer      @relation(fields: [customerId], references: [id])
+  customerId       String
+  accountNo        String        @unique
+  currency         String        @default("NGN")
+  availableBalance BigInt        @default(0)
+  pendingBalance   BigInt        @default(0)
+  status           String        @default("active")
+  metadata         Json?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  debitEntries     LedgerEntry[] @relation("debitEntries")
+  creditEntries    LedgerEntry[] @relation("creditEntries")
+  transactions     Transaction[]
+
+  @@index([customerId])
+}
+
+model LedgerEntry {
+  id             String          @id @default(uuid())
+  reference      String          @unique
+  transaction    Transaction?    @relation(fields: [transactionId], references: [id])
+  transactionId  String?
+  debitWallet    Wallet?         @relation("debitEntries", fields: [debitWalletId], references: [id])
+  debitWalletId  String?
+  creditWallet   Wallet?         @relation("creditEntries", fields: [creditWalletId], references: [id])
+  creditWalletId String?
+  type           LedgerEntryType
+  amount         BigInt
+  currency       String          @default("NGN")
+  postedAt       DateTime        @default(now())
+  metadata       Json?
+
+  @@index([transactionId])
+  @@index([debitWalletId])
+  @@index([creditWalletId])
+}
+
+model PaymentProvider {
+  id        String       @id @default(uuid())
+  name      ProviderName
+  key       String? // reference key name for env lookup (do not store secrets)
+  config    Json?
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  payments  Payment[]
+
+  @@unique([name])
+}
+
+model WebhookLog {
+  id          String       @id @default(uuid())
+  provider    ProviderName
+  event       String
+  reference   String?
+  payload     Json
+  signature   String?
+  verified    Boolean      @default(false)
+  receivedAt  DateTime     @default(now())
+  processedAt DateTime?
+  attempts    Int          @default(0)
+
+  @@index([provider])
+  @@index([reference])
+}
+
+model RepaymentSchedule {
+  id              String    @id @default(uuid())
+  loan            Loan      @relation(fields: [loanId], references: [id])
+  loanId          String
+  installmentNo   Int
+  dueDate         DateTime
+  principalAmount BigInt
+  interestAmount  BigInt
+  totalAmount     BigInt
+  paidAmount      BigInt    @default(0)
+  status          String    @default("pending")
+  paidAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([loanId])
+  @@index([dueDate])
+}
+
+model Receipt {
+  id            String       @id @default(uuid())
+  reference     String       @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id])
+  transactionId String?
+  payment       Payment?     @relation(fields: [paymentId], references: [id])
+  paymentId     String?
+  issuedTo      String? // customer email or identifier
+  amount        BigInt
+  currency      String       @default("NGN")
+  status        String       @default("issued")
+  pdfUrl        String?
+  meta          Json?
+  issuedAt      DateTime     @default(now())
+
+  @@index([transactionId])
+  @@index([paymentId])
+}
+
+model FinancialReport {
+  id            String   @id @default(uuid())
+  key           String // e.g., daily_collections_2026-05-22
+  type          String
+  periodFrom    DateTime
+  periodTo      DateTime
+  generatedBy   User?    @relation(fields: [generatedById], references: [id])
+  generatedById String?
+  data          Json
+  createdAt     DateTime @default(now())
+
+  @@unique([key])
+  @@index([type])
+}
+
+model PenaltyRecord {
+  id        String   @id @default(uuid())
+  loan      Loan     @relation(fields: [loanId], references: [id])
+  loanId    String
+  amount    BigInt
+  reason    String
+  appliedAt DateTime @default(now())
+  reversed  Boolean  @default(false)
+  metadata  Json?
+
+  @@index([loanId])
+}
+
+model TransactionCategoryMap {
+  id            String              @id @default(uuid())
+  transaction   Transaction         @relation(fields: [transactionId], references: [id])
+  transactionId String
+  category      TransactionCategory
+
+  @@index([transactionId])
+}
