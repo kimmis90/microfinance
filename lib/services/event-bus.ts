@@ -110,9 +110,9 @@ export class InternalEventBus implements IEventPublisher, IEventSubscriber {
   }
 
   private async handleWithTimeout(handler: EventHandler, message: InternalBusMessage, timeoutMs: number): Promise<void> {
-    return Promise.race([
+    await Promise.race([
       handler.handle(message.payload as any),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Handler timeout')), timeoutMs)),
+      new Promise<void>((_, reject) => setTimeout(() => reject(new Error('Handler timeout')), timeoutMs)),
     ]);
   }
 }
