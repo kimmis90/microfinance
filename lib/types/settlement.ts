@@ -4,6 +4,8 @@
  * NO live settlement logic - interfaces and validation only
  */
 
+import type { ReconciliationReport } from './settlement-reconciliation';
+
 // =============================================================================
 // Settlement Batch Management
 // =============================================================================
@@ -19,7 +21,7 @@ export interface SettlementBatch {
   settlementPeriod: SettlementPeriod;
   transactions: SettlementTransaction[];
   summary: SettlementBatchSummary;
-  reconciliation?: ReconciliationResult;
+  reconciliation?: ReconciliationReport;
   submittedAt?: Date;
   submittedBy?: string;
   completedAt?: Date;

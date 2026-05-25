@@ -424,13 +424,13 @@ export function evaluateCondition(clause: RuleClause, value: unknown): boolean {
     case ComparisonOperator.NOT_EQUALS:
       return value !== clause.value;
     case ComparisonOperator.GREATER_THAN:
-      return value > clause.value;
+      return (value as any) > (clause.value as any);
     case ComparisonOperator.LESS_THAN:
-      return value < clause.value;
+      return (value as any) < (clause.value as any);
     case ComparisonOperator.GREATER_OR_EQUAL:
-      return value >= clause.value;
+      return (value as any) >= (clause.value as any);
     case ComparisonOperator.LESS_OR_EQUAL:
-      return value <= clause.value;
+      return (value as any) <= (clause.value as any);
     case ComparisonOperator.IN:
       return Array.isArray(clause.value) && clause.value.includes(value);
     case ComparisonOperator.CONTAINS:

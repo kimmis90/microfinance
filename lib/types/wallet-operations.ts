@@ -442,3 +442,141 @@ export function getOperationDescription(
 
   return descriptions[operationType];
 }
+
+// =============================================================================
+// Refund/Reversal Request Structures
+// =============================================================================
+
+export interface RefundRequest {
+  originalOperationId: string;
+  originalTransactionId: string;
+  walletId: string;
+  customerId: string;
+  refundAmount?: bigint;
+  currency: string;
+  reason: RefundReason;
+  requestedBy: string;
+  idempotencyKey: string;
+  approvalRequired: boolean;
+  metadata?: Record<string, unknown>;
+}
+
+export enum RefundReason {
+  CUSTOMER_REQUEST = 'CUSTOMER_REQUEST',
+  TRANSACTION_ERROR = 'TRANSACTION_ERROR',
+  FRAUD_DETECTED = 'FRAUD_DETECTED',
+  MERCHANT_CHARGEBACK = 'MERCHANT_CHARGEBACK',
+  REGULATORY_REQUIREMENT = 'REGULATORY_REQUIREMENT',
+  OPERATIONAL_ERROR = 'OPERATIONAL_ERROR',
+  SYSTEM_ERROR = 'SYSTEM_ERROR',
+  DUPLICATE_TRANSACTION = 'DUPLICATE_TRANSACTION',
+  PARTIAL_REVERSAL = 'PARTIAL_REVERSAL',
+}
+
+export interface RefundOperation {
+  id: string;
+  originalOperationId: string;
+  originalOperationType: WalletOperationType;
+  refundAmount: bigint;
+  currency: string;
+  walletId: string;
+  customerId: string;
+  reason: RefundReason;
+  status: WalletOperationStatus;
+  requestedBy: string;
+  approvedBy?: string;
+  approvedAt?: Date;
+  processedAt?: Date;
+  failureReason?: string;
+  metadata?: Record<string, unknown>;
+  createdAt: Date;
+  idempotencyKey: string;
+}
+
+// =============================================================================
+// Wallet Operation Union Type
+// =============================================================================
+
+export type WalletOperation =
+  | DepositOperation
+  | WithdrawalOperation
+  | TransferOperation
+  | ReversalOperation
+  | RefundOperation;
+
+// =============================================================================
+// Operation Filtering & Querying
+// =============================================================================
+
+export interface OperationFilter {
+  walletId?: string;
+  customerId?: string;
+  operationType?: WalletOperationType;
+  status?: WalletOperationStatus;
+  startDate?: Date;
+  endDate?: Date;
+  minAmount?: bigint;
+  maxAmount?: bigint;
+  currency?: string;
+  limit?: number;
+  offset?: number;
+  sortBy?: 'createdAt' | 'amount' | 'status';
+  sortOrder?: 'ASC' | 'DESC';
+}
+
+export interface OperationQueryResult {
+  total: number;
+  count: number;
+  operations: WalletOperation[];
+  hasMore: boolean;
+}
+
+// =============================================================================
+// Wallet Operation Service Interface
+// =============================================================================
+
+export interface IWalletOperationService {
+  // Deposit operations
+  executeDeposit(request: DepositRequest): Promise<{ operationId: string; success: boolean }>;
+  validateDeposit(request: DepositRequest): Promise<DepositValidationResult>;
+  getDeposit(operationId: string): Promise<DepositOperation>;
+
+  // Withdrawal operations
+  executeWithdrawal(request: WithdrawalRequest): Promise<{ operationId: string; success: boolean }>;
+  validateWithdrawal(request: WithdrawalRequest): Promise<WithdrawalValidationResult>;
+  getWithdrawal(operationId: string): Promise<WithdrawalOperation>;
+  approveWithdrawal(approvalRequest: WithdrawalApprovalRequest): Promise<WithdrawalOperation>;
+  rejectWithdrawal(operationId: string, reason: string): Promise<WithdrawalOperation>;
+
+  // Transfer operations
+  executeTransfer(request: TransferRequest): Promise<{ operationId: string; success: boolean }>;
+  validateTransfer(request: TransferRequest): Promise<TransferValidationResult>;
+  getTransfer(operationId: string): Promise<TransferOperation>;
+
+  // Reversal operations
+  executeReversal(request: ReversalRequest): Promise<{ operationId: string; success: boolean }>;
+  validateReversal(request: ReversalRequest): Promise<ReversalValidationResult>;
+  getReversal(operationId: string): Promise<ReversalOperation>;
+
+  // Refund operations
+  executeRefund(request: RefundRequest): Promise<{ operationId: string; success: boolean }>;
+  validateRefund(request: RefundRequest): Promise<RefundOperation>;
+  getRefund(operationId: string): Promise<RefundOperation>;
+
+  // General operations
+  getOperation(operationId: string): Promise<WalletOperation>;
+  queryOperations(filter: OperationFilter): Promise<OperationQueryResult>;
+  getWalletBalance(walletId: string): Promise<WalletBalance>;
+  checkBalance(walletId: string, amount: bigint): Promise<BalanceCheckResult>;
+  checkOperationLimits(customerId: string, currency: string): Promise<WalletOperationLimits>;
+  checkLimitViolations(
+    customerId: string,
+    operationType: WalletOperationType,
+    amount: bigint,
+    currency: string
+  ): Promise<WalletOperationLimitCheckResult>;
+
+  // Ledger operations
+  getLedgerEntries(walletId: string, limit?: number): Promise<WalletLedgerEntry[]>;
+  getOperationHistory(customerId: string, limit?: number): Promise<WalletOperation[]>;
+}

@@ -94,7 +94,7 @@ export interface IMockExecutionProvider {
   queryTransaction(transactionId: string): Promise<SimulationStatus>;
 }
 
-export interface MockExecutionProvider implements IMockExecutionProvider {
+export interface MockExecutionProvider extends IMockExecutionProvider {
   id: string;
   name: string;
   enabled: boolean;
