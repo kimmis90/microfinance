@@ -32,6 +32,42 @@ export { HealthCheckService, healthCheckService } from '@/lib/services/health-ch
 export type { WorkerConfig } from '@/lib/services/worker-abstraction';
 export { JobWorker, WorkerPool, workerPool } from '@/lib/services/worker-abstraction';
 
+// Distributed Coordination & Cluster Foundations
+export type {
+  ClusterMode,
+  NodeInstanceInfo,
+  CoordinationEvent,
+  CoordinationEventType,
+  LeaderElectionState,
+  IClusterCoordinator,
+  ILeaderElectionCoordinator,
+  DistributedExecutionContext,
+  SharedRequestFingerprint,
+  DistributedIdempotencyRecord,
+  IIdempotencyCoordinator,
+  EventPartitionKey,
+  EventStreamShard,
+  EventProcessingOrder,
+  IEventStreamCoordinator,
+  WorkerRegistrationRecord,
+  WorkerHeartbeatRecord,
+  JobOwnershipRecord,
+  IWorkerCoordinator,
+  OptimisticConcurrencyPolicy,
+  ConcurrencyConflict,
+  DistributedStateValidationResult,
+  ClusterHealthDiagnostic,
+} from '@/lib/types/distributed-architecture';
+export {
+  SandboxClusterCoordinator,
+  SandboxLeaderElectionCoordinator,
+  SandboxDistributedLockManager,
+  SandboxIdempotencyCoordinator,
+  SandboxEventStreamCoordinator,
+  SandboxWorkerCoordinator,
+  ClusterDiagnosticsService,
+} from '@/lib/services/distributed-coordination';
+
 // Failure Handling & Reliability
 export {
   FailureIsolationManager,
