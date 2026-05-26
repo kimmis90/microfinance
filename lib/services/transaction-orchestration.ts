@@ -1,9 +1,11 @@
-import { ITransactionRepository, TransactionRepository } from '@/lib/repositories/transaction-repository';
-import { ILedgerRepository, LedgerRepository } from '@/lib/repositories/ledger-repository';
+import { ITransactionRepository } from '@/lib/repositories/transaction-repository';
+import { ILedgerRepository } from '@/lib/repositories/ledger-repository';
 import { IWalletRepository, WalletRepository } from '@/lib/repositories/wallet-repository';
-import { IAuditRepository, AuditRepository } from '@/lib/repositories/audit-repository';
-import { logProviderEvent, logProviderError } from '@/lib/logger';
-import { generateTraceId } from '@/lib/types/audit';
+import { IAuditRepository } from '@/lib/repositories/audit-repository';
+import { auditRepository, ledgerRepository, transactionRepository } from '@/lib/services/persistence-context';
+import { logProviderEvent } from '@/lib/logger';
+import { AuditEventType, generateTraceId, generateAuditEventId } from '@/lib/types/audit';
+import { eventStore } from '@/lib/services/event-store';
 
 export interface TransactionOrchestrationIntent {
   transactionId: string;
@@ -41,10 +43,10 @@ export class TransactionOrchestration {
     walletRepo?: IWalletRepository,
     auditRepo?: IAuditRepository,
   ) {
-    this.transactionRepository = transactionRepo ?? new TransactionRepository();
-    this.ledgerRepository = ledgerRepo ?? new LedgerRepository();
+    this.transactionRepository = transactionRepo ?? transactionRepository;
+    this.ledgerRepository = ledgerRepo ?? ledgerRepository;
     this.walletRepository = walletRepo ?? new WalletRepository();
-    this.auditRepository = auditRepo ?? new AuditRepository();
+    this.auditRepository = auditRepo ?? auditRepository;
   }
 
   async prepareOrchestration(intent: TransactionOrchestrationIntent): Promise<{ traceId: string; rollbackPlan: OrchestrationRollbackPlan }> {
@@ -93,6 +95,21 @@ export class TransactionOrchestration {
       rollbackable: true,
     });
 
+    if (!rollbackPlan.steps.length) {
+      logProviderEvent('ORCHESTRATION', 'prepare.empty_rollback_plan', { transactionId: intent.transactionId });
+    }
+
+    await this.auditRepository.recordEvent({
+      id: generateAuditEventId(),
+      eventType: AuditEventType.TRANSACTION_CREATED,
+      aggregateId: intent.transactionId,
+      aggregateType: 'TransactionOrchestration',
+      source: 'orchestration',
+      traceId,
+      timestamp: new Date(),
+      metadata: { intent, rollbackPlan },
+    });
+
     return { traceId, rollbackPlan };
   }
 
@@ -132,11 +149,21 @@ export class TransactionOrchestration {
 
   async validateConsistency(transactionId: string): Promise<{ consistent: boolean; issues: string[] }> {
     const issues: string[] = [];
+    const eventStream = await eventStore.getEvents(transactionId);
+    if (eventStream.length === 0) {
+      issues.push('Missing persisted domain event stream');
+    }
 
-    // Consistency validation is scaffold only - no actual checks yet
+    const transaction = await this.transactionRepository.findById(transactionId);
+    if (!transaction) {
+      issues.push('Transaction record not found in persistence layer');
+    }
+
     logProviderEvent('ORCHESTRATION', 'consistency.checked', {
       transactionId,
       issuesCount: issues.length,
+      eventCount: eventStream.length,
+      transactionExists: Boolean(transaction),
     });
 
     return { consistent: issues.length === 0, issues };

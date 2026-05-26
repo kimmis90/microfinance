@@ -1,12 +1,13 @@
 import { TransactionRecord, TransactionState, isValidStateTransition, getValidNextStates, TransactionType } from '@/lib/types/transaction';
-import { ITransactionRepository, TransactionRepository } from '@/lib/repositories/transaction-repository';
+import { ITransactionRepository } from '@/lib/repositories/transaction-repository';
+import { transactionRepository } from '@/lib/services/persistence-context';
 import { logProviderEvent, logProviderError } from '@/lib/logger';
 
 export class TransactionStateMachine {
   private repository: ITransactionRepository;
 
   constructor(repository?: ITransactionRepository) {
-    this.repository = repository ?? new TransactionRepository();
+    this.repository = repository ?? transactionRepository;
   }
 
   async transitionState(transactionId: string, newState: TransactionState, reason?: string): Promise<TransactionRecord> {

@@ -1,4 +1,6 @@
 import { DomainEvent } from '@/lib/types/events';
+import { InMemoryDurableEventStore } from '@/lib/persistence/durable-event-store';
+import { deserializeEvent } from '@/lib/persistence/event-serializer';
 
 // Event persistence interface
 export interface IEventStoreRepository {
@@ -10,29 +12,16 @@ export interface IEventStoreRepository {
 }
 
 // Safe implementation scaffold
-export class EventStoreRepository implements IEventStoreRepository {
-  async append(_event: DomainEvent): Promise<void> {
-    // Persistence scaffold only
-    return Promise.resolve();
+export class EventStoreRepository extends InMemoryDurableEventStore implements IEventStoreRepository {
+  async getEventsByType(eventType: string, limit = 100): Promise<DomainEvent[]> {
+    return this.eventStream
+      .filter((entry) => entry.event.eventType === eventType)
+      .sort((a, b) => a.event.aggregateVersion - b.event.aggregateVersion)
+      .slice(0, limit)
+      .map((entry) => deserializeEvent(JSON.stringify(entry)));
   }
 
-  async getEvents(_aggregateId: string): Promise<DomainEvent[]> {
-    // Persistence scaffold only
-    return [];
-  }
-
-  async getEventsSince(_timestamp: Date): Promise<DomainEvent[]> {
-    // Persistence scaffold only
-    return [];
-  }
-
-  async getEventsByType(_eventType: string, _limit?: number): Promise<DomainEvent[]> {
-    // Persistence scaffold only
-    return [];
-  }
-
-  async replayEvents(_aggregateId: string): Promise<DomainEvent[]> {
-    // Persistence scaffold only
-    return [];
+  async replayEvents(aggregateId: string): Promise<DomainEvent[]> {
+    return this.replay(aggregateId);
   }
 }

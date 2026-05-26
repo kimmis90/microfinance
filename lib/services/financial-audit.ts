@@ -1,4 +1,5 @@
-import { IAuditRepository, AuditRepository } from '@/lib/repositories/audit-repository';
+import { IAuditRepository } from '@/lib/repositories/audit-repository';
+import { auditRepository } from '@/lib/services/persistence-context';
 import { AuditEvent, AuditEventType, ComplianceAuditRecord, generateTraceId, generateAuditEventId } from '@/lib/types/audit';
 import { logProviderEvent } from '@/lib/logger';
 
@@ -6,7 +7,7 @@ export class FinancialAuditTrail {
   private repository: IAuditRepository;
 
   constructor(repository?: IAuditRepository) {
-    this.repository = repository ?? new AuditRepository();
+    this.repository = repository ?? auditRepository;
   }
 
   async recordEvent(

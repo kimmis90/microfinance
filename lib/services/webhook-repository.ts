@@ -1,5 +1,6 @@
 import { ProviderName } from '@/lib/types/payment';
 import { NormalizedWebhookEvent } from '@/lib/types/webhook';
+import { InMemoryWebhookPersistenceRepository } from '@/lib/persistence/webhook-persistence';
 
 export interface IWebhookRepository {
   logWebhookEvent(
@@ -13,25 +14,4 @@ export interface IWebhookRepository {
   recordReplayNonce(nonce: string, timestamp: number, provider: ProviderName, eventType: string): Promise<void>;
 }
 
-export class WebhookRepository implements IWebhookRepository {
-  async logWebhookEvent(
-    _provider: ProviderName,
-    _eventType: string,
-    _reference?: string,
-    _payload?: any,
-    _metadata?: Record<string, unknown>,
-  ): Promise<void> {
-    // Persistence scaffold only. Implement repository logic in a future stage.
-    return Promise.resolve();
-  }
-
-  async findByFingerprint(_fingerprint: string): Promise<any | null> {
-    // Persistence scaffold only.
-    return null;
-  }
-
-  async recordReplayNonce(_nonce: string, _timestamp: number, _provider: ProviderName, _eventType: string): Promise<void> {
-    // Persistence scaffold only.
-    return Promise.resolve();
-  }
-}
+export class WebhookRepository extends InMemoryWebhookPersistenceRepository implements IWebhookRepository {}

@@ -1,5 +1,6 @@
 import { LedgerEntryType, LedgerEntryRecord } from '@/lib/types/ledger-extended';
-import { ILedgerRepository, LedgerRepository } from '@/lib/repositories/ledger-repository';
+import { ILedgerRepository } from '@/lib/repositories/ledger-repository';
+import { ledgerRepository } from '@/lib/services/persistence-context';
 import { logProviderEvent, logProviderError } from '@/lib/logger';
 import { generateTraceId } from '@/lib/types/audit';
 
@@ -19,7 +20,7 @@ export class LedgerService {
   private repository: ILedgerRepository;
 
   constructor(repository?: ILedgerRepository) {
-    this.repository = repository ?? new LedgerRepository();
+    this.repository = repository ?? ledgerRepository;
   }
 
   async prepareEntry(entry: LedgerEntryPreparation, traceId?: string): Promise<LedgerEntryRecord> {

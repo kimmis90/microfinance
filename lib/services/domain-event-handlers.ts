@@ -8,7 +8,11 @@ import {
   AnyDomainEvent,
   EventHandler,
 } from '@/lib/types/events';
+import { TransactionState } from '@/lib/types/transaction';
+import { LedgerEntryRecord } from '@/lib/types/ledger-extended';
+import { AuditEventType } from '@/lib/types/audit';
 import { eventStore } from '@/lib/services/event-store';
+import { transactionRepository, ledgerRepository, auditRepository } from '@/lib/services/persistence-context';
 import { logProviderEvent } from '@/lib/logger';
 
 // Domain event handlers scaffold
@@ -21,7 +25,6 @@ export class TransactionCreatedHandler implements EventHandler<TransactionCreate
       currency: event.currency,
     });
 
-    // Handler logic scaffold. Implement business logic in later stages.
     await eventStore.append(event);
   }
 }
@@ -34,7 +37,14 @@ export class TransactionPendingHandler implements EventHandler<TransactionPendin
       previousState: event.previousState,
     });
 
-    // Handler logic scaffold.
+    await transactionRepository.recordStateChange({
+      transactionId: event.transactionId,
+      previousState: event.previousState,
+      newState: TransactionState.PENDING,
+      reason: 'Transaction pending event received',
+      changedAt: new Date(),
+    });
+
     await eventStore.append(event);
   }
 }
@@ -47,7 +57,14 @@ export class TransactionCompletedHandler implements EventHandler<TransactionComp
       completedAt: event.completedAt,
     });
 
-    // Handler logic scaffold.
+    await transactionRepository.recordStateChange({
+      transactionId: event.transactionId,
+      previousState: event.previousState,
+      newState: TransactionState.SUCCESS,
+      reason: 'Transaction completed event received',
+      changedAt: new Date(),
+    });
+
     await eventStore.append(event);
   }
 }
@@ -60,7 +77,14 @@ export class TransactionFailedHandler implements EventHandler<TransactionFailedE
       failureReason: event.failureReason,
     });
 
-    // Handler logic scaffold.
+    await transactionRepository.recordStateChange({
+      transactionId: event.transactionId,
+      previousState: event.previousState,
+      newState: TransactionState.FAILED,
+      reason: event.failureReason ?? 'Transaction failed event received',
+      changedAt: event.failedAt,
+    });
+
     await eventStore.append(event);
   }
 }
@@ -75,7 +99,25 @@ export class LedgerEntryPreparedHandler implements EventHandler<LedgerEntryPrepa
       entryType: event.entryType,
     });
 
-    // Handler logic scaffold.
+    const existingEntry = await ledgerRepository.findByReference(event.reference);
+    if (!existingEntry) {
+      const entry: LedgerEntryRecord = {
+        id: `ledger_entry_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        reference: event.reference,
+        transactionId: event.transactionId,
+        debitWalletId: event.debitWalletId,
+        creditWalletId: event.creditWalletId,
+        debitAmount: event.entryType === 'DEBIT' ? event.amount : undefined,
+        creditAmount: event.entryType === 'CREDIT' ? event.amount : undefined,
+        currency: event.currency,
+        entryType: event.entryType,
+        status: 'PREPARED',
+        createdAt: new Date(),
+        metadata: { reason: 'Persisted from LedgerEntryPrepared event' },
+      };
+      await ledgerRepository.recordEntry(entry);
+    }
+
     await eventStore.append(event);
   }
 }
@@ -90,7 +132,17 @@ export class WebhookVerifiedHandler implements EventHandler<WebhookVerifiedEvent
       verifiedAt: event.verifiedAt,
     });
 
-    // Handler logic scaffold.
+    await auditRepository.recordEvent({
+      id: `audit_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      eventType: AuditEventType.WEBHOOK_VERIFIED,
+      aggregateId: event.webhookId,
+      aggregateType: 'Webhook',
+      source: 'webhook.handler',
+      traceId: `trace_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      timestamp: event.verifiedAt,
+      metadata: { provider: event.provider, reference: event.reference },
+    });
+
     await eventStore.append(event);
   }
 }

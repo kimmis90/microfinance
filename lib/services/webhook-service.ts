@@ -3,12 +3,12 @@ import { logProviderEvent, logProviderError } from '@/lib/logger';
 import { createWebhookVerifier, IWebhookVerifier } from '@/lib/providers/webhook-verification';
 import { ReplayProtectionStore, validateIdempotencyKey, validateTimestamp } from '@/lib/providers/webhook-security';
 import { WebhookProcessingResult, WebhookValidationResult, NormalizedWebhookEvent } from '@/lib/types/webhook';
-import { WebhookRepository } from '@/lib/services/webhook-repository';
+import { webhookRepository } from '@/lib/services/persistence-context';
 import IdempotencyService from '@/lib/services/idempotency-service';
 
 export class WebhookService {
   static replayProtection = new ReplayProtectionStore();
-  static repository = new WebhookRepository();
+  static repository = webhookRepository;
 
   static validatePayload(payload: WebhookPayload): WebhookValidationResult {
     if (!payload || typeof payload !== 'object') {

@@ -1,7 +1,9 @@
 // Stage 7 Integration Index - Event Bus, Job Pipeline, and Notification Orchestration
 
 export { InternalEventBus, eventBus } from '@/lib/services/event-bus';
-export { InMemoryEventStore, eventStore } from '@/lib/services/event-store';
+export type { InMemoryEventStore } from '@/lib/services/event-store';
+export { eventStore, durableEventStore } from '@/lib/services/event-store';
+export { transactionRepository, ledgerRepository, auditRepository, webhookRepository } from '@/lib/services/persistence-context';
 export { InMemoryJobQueue, jobQueue } from '@/lib/services/job-queue';
 export { NotificationService } from '@/lib/services/notification-service';
 export { NotificationOrchestrator, notificationOrchestrator } from '@/lib/services/notification-orchestrator';
